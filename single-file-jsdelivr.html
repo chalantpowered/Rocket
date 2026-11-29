@@ -9904,7 +9904,7 @@ createWasm().then(() => run());
   // (Cloudflare's free plan stops Functions for the day after 100,000 requests, and every 1 MB block is a request).
   // ?assets=/assets goes back to the Function route; window.UEW_ASSET_BASE sets another base
   const ASSET_BASE = (query.get("assets") || window.UEW_ASSET_BASE || "https://pub-b14bfbc58a3a4e4cadd0d6491f2db5dd.r2.dev").replace(/\/+$/, "");
-  const asset = path => /^https?:/.test(path) ? path : `${ASSET_BASE}/${path}`; // single-file-jsdelivr: code parts are absolute URLs
+  const asset = path => /^(https?:|\.\/)/.test(path) ? path : `${ASSET_BASE}/${path}`; // single-file-jsdelivr: code parts are absolute or page-relative URLs
 
   // on-demand shader cache (default; ?sclazy=0 for the normal one): RefShaderCache with every shader stubbed and the
   // code in RefShaderCode.bin, read by the runtime when a shader is made (scripts/shader-store.py, d3d11.c
