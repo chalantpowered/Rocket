@@ -10005,13 +10005,13 @@ createWasm().then(() => run());
     // (Mannfield, Beckwith Park 3v3, a neon city arena, Vent in Bullet Ball), so 2.5 GB leaves ~640 MB to spare; the
     // normal cache needs the build's full 7 GB. ?guestmb=N overrides (2304 at least). 2304 (the floor, ~400 MB over the
     // peak) since 2026-11-22: the tab measured ~7 GB in matches
-    uewGuestMB: LAZY_SHADERS ? 2064 : 0, // single file: the cooperative build's floor
+    uewGuestMB: LAZY_SHADERS ? 2304 : 0, // single file (2064 ran out after a few arena loads)
     // video memory the game is told it has: it sizes its texture pool from it (512 until 2026-11-22)
     uewGpuMB: 384,
     // real network connections through the site's WISP server (wisp/worker.js), only with ?online=1 (builds with the WISP
     // client, c17 and later): the live PsyNet config switches the game to online mode, whose login needs a real Steam
     // ticket, so by default the game stays offline. See "The game through WISP" in README-cloudflare.md
-    uewWisp: query.get("online") === "1" ? { url: "wss://rocket-league-wisp.tenneymauzy.workers.dev/" } : {},
+    uewWisp: query.get("online") === "1" ? { url: "wss://rl-gw-k7q2x9.tenneymauzy.workers.dev/" } : {},
     print: message => console.log(message),
     printErr: message => console.log(message),
     setStatus: message => { if (message) status.textContent = message; },
@@ -10603,8 +10603,8 @@ createWasm().then(() => run());
   "use strict";
 
   const query = new URLSearchParams(location.search);
-  const GATEWAY = "https://rocket-league-wisp.tenneymauzy.workers.dev/mm";
-  const DIRECT = "https://rocket-league-mm.tenneymauzy.workers.dev";
+  const GATEWAY = "https://rl-gw-k7q2x9.tenneymauzy.workers.dev/mm";
+  const DIRECT = "";   // the matchmaker Worker has no public address any more (workers_dev off); only the gateway reaches it
   const override = (query.get("mm") || window.UEW_MM_URL || "").replace(/\/+$/, "");
   let API = (override || GATEWAY).replace(/\/+$/, "");
   let FALLBACK = override ? "" : DIRECT;
@@ -11339,10 +11339,11 @@ createWasm().then(() => run());
 
   </script>
   <script>
-/* Live online count, from the matchmaker's Presence Durable Object (mm/worker.js, /v1/population). The socket is
-   opened before Play and stays open through queueing and a match (the page tells the Presence object which state it is
-   in). If the WISP gateway can't be reached, it reconnects straight to the matchmaker Worker, the same fallback net.js
-   uses.
+/* Online count, from the matchmaker's Presence Durable Object (mm/worker.js, /v1/population). Idle menus only read the
+   count over plain HTTP every 5 minutes while the tab is visible and in use; a socket to the Presence object is opened only while the
+   player is queueing or in a match (the page tells it which), and closed again on return to the menu. A socket per open
+   tab, all day, used up the free plan's Durable Object time. Only the WISP gateway is used.
+   (the matchmaker Worker is not public).
 
    The count is shown inside the game, not on the page: the game's own Play menu draws its population from PsyNet, which
    this port doesn't run. scripts/patch-menu-population.py makes GFxData_Matchmaking_TA.UpdatePopulation copy its class
@@ -11353,13 +11354,19 @@ createWasm().then(() => run());
 (() => {
   "use strict";
 
-  const GATEWAY = "https://rocket-league-wisp.tenneymauzy.workers.dev/mm";
-  const DIRECT = "https://rocket-league-mm.tenneymauzy.workers.dev";
+  const GATEWAY = "https://rl-gw-k7q2x9.tenneymauzy.workers.dev/mm";
   const override = (new URLSearchParams(location.search).get("mm") || window.UEW_MM_URL || "").replace(/\/+$/, "");
-  const bases = override ? [override] : [GATEWAY, DIRECT];
+  const bases = [override || GATEWAY];   // the matchmaker has no public address; only the gateway reaches it
   let baseIndex = 0;
   const cid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/[^A-Za-z0-9_-]/g, "");
-  let ws = null, opened = false, closedByUs = false, tries = 0, timer = 0, heartbeat = 0;
+  // Every poll is two Worker invocations (gateway + matchmaker) against the free plan's 100,000 a day, so it is slow, only
+  // while the tab is visible and the player has touched the page in the last IDLE_MS, and never while a socket is open
+  const POLL_MS = 5 * 60000;
+  const IDLE_MS = 10 * 60000;
+  let lastActive = Date.now(), lastFetch = 0;
+  const touch = () => { lastActive = Date.now(); };
+  for (const type of ["pointerdown", "keydown", "wheel", "touchstart"]) window.addEventListener(type, touch, { passive: true, capture: true });
+  let ws = null, opened = false, closedByUs = false, tries = 0, timer = 0, heartbeat = 0, pollTimer = 0;
   let count = null, stateName = "menu", stateMode = "";
 
   const region = () => {
@@ -11379,6 +11386,28 @@ createWasm().then(() => run());
     try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(data)); } catch (e) {}
   }
 
+  // the count over HTTP: the Worker answers from memory for 30 s, so this costs the Durable Object nothing
+  async function poll() {
+    clearTimeout(pollTimer);
+    if (!document.hidden && Date.now() - lastActive < IDLE_MS && !(ws && ws.readyState === 1)) {
+      lastFetch = Date.now();
+      try {
+        const response = await fetch(bases[baseIndex % bases.length] + "/v1/population", { cache: "no-store" });
+        if (response.ok) { count = await response.json(); render(); }
+        else if (response.status !== 429) baseIndex++;
+      } catch (e) { baseIndex++; }
+    }
+    pollTimer = setTimeout(poll, POLL_MS);
+  }
+
+  function disconnect() {
+    clearTimeout(timer);
+    clearInterval(heartbeat);
+    closedByUs = true;
+    try { ws && ws.close(); } catch (e) {}
+    ws = null;
+  }
+
   function connect() {
     clearTimeout(timer);
     const index = baseIndex % bases.length;
@@ -11396,7 +11425,7 @@ createWasm().then(() => run());
       baseIndex = index;
       send({ op: "state", s: stateName, mode: stateMode });
       clearInterval(heartbeat);
-      heartbeat = setInterval(() => send({ op: "ping" }), 30000);
+      heartbeat = setInterval(() => send({ op: "ping" }), 60000);
     };
     ws.onmessage = event => {
       if (typeof event.data !== "string") return;
@@ -11409,7 +11438,8 @@ createWasm().then(() => run());
       clearInterval(heartbeat);
       if (closedByUs) return;
       if (!opened) baseIndex = index + 1;
-      schedule(Math.min(15000, 700 * Math.pow(2, Math.min(4, tries++))));
+      if (stateName === "menu" || tries > 6) return;
+      schedule(Math.min(60000, 1000 * Math.pow(2, Math.min(5, tries++))));
     };
   }
 
@@ -11422,7 +11452,9 @@ createWasm().then(() => run());
     setState(name, mode) {
       if (["menu", "queue", "match"].includes(name)) stateName = name;
       stateMode = typeof mode === "string" ? mode : "";
-      send({ op: "state", s: stateName, mode: stateMode });
+      if (stateName === "menu") disconnect();
+      else if (ws && ws.readyState === 1) send({ op: "state", s: stateName, mode: stateMode });
+      else if (!ws || ws.readyState > 1) { tries = 0; connect(); }
       render();
     },
     get count() { return count; },
@@ -11434,10 +11466,11 @@ createWasm().then(() => run());
   };
 
   render();
-  connect();
+  poll();
   // the count can arrive before the game's menu data exists; retry at a slow rate so the menu gets the current value
   setInterval(render, 5000);
-  window.addEventListener("beforeunload", () => { closedByUs = true; clearInterval(heartbeat); try { ws && ws.close(); } catch (e) {} });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastFetch > POLL_MS) poll(); });
+  window.addEventListener("beforeunload", () => { clearTimeout(pollTimer); disconnect(); });
 })();
 
   </script>
@@ -11447,8 +11480,10 @@ createWasm().then(() => run());
    our matchmaking Worker in place of Psyonix's servers. The bar's Cancel logs "Qmm Cancel" and the page leaves the
    queue. Once a match is formed the page puts the two (or four, six or eight) games in touch; nothing is drawn over the
    game except a short note when something goes wrong. The game has no server browser in this port, so the page gives it
-   the UE console commands itself: the host runs `open <arena>?listen?Lan[?Game=...]` and the clients run
-   `open 10.77.0.1:7777?Lan` (hle_uecon.c runs them inside the game's own script). UDP goes through the match room
+   the UE console commands itself: the host runs `open <arena>?listen?Lan?Team=0?Q=<players>[?Game=...]` and the
+   clients run `open 10.77.0.1:7777?Lan?Team=<0|1>` (hle_uecon.c runs them inside the game's own script). `Q` and `Team`
+   switch on the matchmade rules (scripts/patch-matchmade-rules.py): each player is put on the team the matchmaker chose
+   and can't change it, kickoff waits until all <players> are in, and nobody is match admin. UDP goes through the match room
    (net.js), direct over WebRTC when it can. Only the name and player ID the start screen keeps are used; nothing here
    signs anyone in.
 
@@ -11580,7 +11615,7 @@ createWasm().then(() => run());
     if (!matched || retried >= 3) return;
     retried++; retryAt = Date.now();
     say("couldn't get into the match yet: trying again");
-    sendCommand("open " + UEWOnline.hostAddress + ":7777?Lan", true);
+    sendCommand(joinCommand(), true);
     // nothing back from the host within 20 s: try again
     const at = retryAt;
     retryTimer = setTimeout(() => { if (welcomedAt < at) retryJoin(); }, 20000);
@@ -11606,6 +11641,20 @@ createWasm().then(() => run());
     return true;
   }
 
+  /* ---- the travel URLs: the matchmaker's teams and player count go to the game (scripts/patch-matchmade-rules.py) ---- */
+  // the Worker numbers slots team + 2 * i (host = slot 0, team 0), so a player's team is the slot's parity
+  const myTeam = () => {
+    const s = window.UEWOnline ? UEWOnline.state : null;
+    const me = s && (s.players || []).find(p => p.slot === s.slot);
+    return me && (me.team === 0 || me.team === 1) ? me.team : ((s && s.slot) | 0) % 2;
+  };
+  const rosterSize = () => {
+    const s = window.UEWOnline ? UEWOnline.state : null;
+    const n = (s && s.players && s.players.length) || (room && room.players && room.players.length) || 2;
+    return Math.max(2, Math.min(8, n | 0));
+  };
+  const joinCommand = () => "open " + UEWOnline.hostAddress + ":7777?Lan?Team=" + myTeam();
+
   /* ---- the point where the game is ready and the room's side has to move ---- */
   function step() {
     if (!matched || !menuReady) return;
@@ -11620,14 +11669,14 @@ createWasm().then(() => run());
       // the host starts the listen server as soon as its own game is up; the others join when it is loaded
       if (!hostCommandAt) {
         hostCommandAt = Date.now();
-        sendCommand("open " + (s.arena || "EuroStadium_P") + "?listen?Lan" + (s.options || ""));
+        sendCommand("open " + (s.arena || "EuroStadium_P") + "?listen?Lan?Team=0?Q=" + rosterSize() + (s.options || ""));
         setTimeout(() => {
           // never announce a listen server that has not loaded: the clients would connect to nothing
           if (!hostSaid && online.state.socket && inArena) { hostSaid = true; online.roomCommand({ op: "listening" }); }
         }, 30000);
       }
     } else if (connectAt && !commandSentAt) {
-      sendCommand("open " + online.hostAddress + ":7777?Lan");
+      sendCommand(joinCommand());
     }
   }
 
