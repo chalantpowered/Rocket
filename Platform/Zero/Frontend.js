@@ -39,6 +39,7 @@ const Frontend = (function () {
           Shown = true;
           Fill.style.width = "0%";
           Cover.classList.remove("Out");
+          Cover.classList.add("Shown");
           Cover.style.display = "";
         }
         const Bar = document.getElementById("splash-fill");

@@ -21,6 +21,8 @@ const Font = /\s*\/\* Clarity City[\s\S]*?format\("woff2"\); \}\n/;
 
 const Prepare = function (Source) {
   let Text = Fs.readFileSync(Source, "utf8");
+  const Style = Fs.readFileSync(Path.join(__dirname, "Console.css"), "utf8");
+  const Code = Fs.readFileSync(Path.join(__dirname, "Console.js"), "utf8");
   if (!Font.test(Text)) throw new Error("Font block not found");
   Text = Text.replace(Font, "\n");
   for (const [From, To] of Edits) {
@@ -32,12 +34,19 @@ const Prepare = function (Source) {
       Text = Text.replace(From, function () { return To; });
     }
   }
+  if (Text.split("</head>").length !== 2) throw new Error("No single head end");
+  Text = Text.replace("</head>", function () { return "<style>\n" + Style + "</style>\n</head>"; });
+  const Mark = Text.indexOf("</script>\n  <script>\n");
+  if (Mark === -1) throw new Error("No script to put the console before");
+  Text = Text.slice(0, Mark + 10) + "  <script>\n" + Code + "  </script>\n" + Text.slice(Mark + 10);
   return Text;
 };
 
 if (require.main === module) {
   const Root = Path.resolve(__dirname, "..", "..");
-  const Target = Path.join(Root, "Platform", "Releases", "26", "12", "1", "Page.html");
+  const Folder = Path.join(Root, "Platform", "Releases", ...process.argv[3].split("/"));
+  Fs.mkdirSync(Folder, { recursive: true });
+  const Target = Path.join(Folder, "Page.html");
   Fs.writeFileSync(Target, Prepare(process.argv[2]));
   console.log(Target);
 }

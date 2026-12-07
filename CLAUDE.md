@@ -4,7 +4,7 @@ Offline-first launcher for the Rocket League WebAssembly port, shared with Psyon
 
 ## Layout
 
-- `Platform/Zero/` launcher source: Config, Motion, Errors, Backend, Runtime, Frontend, Launcher.html, plus the Publish, Bundle and Prepare tools.
+- `Platform/Zero/` launcher source: Config, Motion, Errors, Backend, Runtime, Frontend, Launcher.html, plus the Publish, Bundle and Prepare tools. `Console.js` and `Console.css` are developer-console code that Prepare bakes into the release page (press C on the loading screen), so they update with releases.
 - `Platform/SDK/` node tests for Backend and Bundle.
 - `Platform/Releases/<YY>/<M>/<N>/` one folder per release, changed files only, with a `Signed.json`: `Page.html` and `Code/game.wasm.N.gz`.
 - `Platform/Dist/` built launcher, gitignored.
