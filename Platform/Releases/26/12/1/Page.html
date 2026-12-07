@@ -3,12 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rocket League web port (unofficial)</title>
-  <link rel="icon" href="./favicon.ico">
+  <title>Rocket League</title>
   <style>
-    /* Clarity City (variable, 100-900), bundled with the site; make-single-file.py puts it inside the single files */
-    @font-face { font-family: "Clarity City"; font-style: normal; font-weight: 100 900; font-display: swap;
-                 src: url("./fonts/clarity-city-var.woff2") format("woff2"); }
     :root { color-scheme: dark; }
     html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
     canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; aspect-ratio: 1280 / 720; width: 100%; height: auto; outline: none; }
@@ -51,10 +47,8 @@
   <div id="fps"></div>
   <form id="account" autocomplete="off">
     <div class="card">
-      <h1>Rocket League web port</h1>
-      <div class="notice">Unofficial, non-commercial fan project. Not affiliated with, endorsed by or connected to Psyonix
-        or Epic Games. Rocket League is a trademark of Psyonix LLC.<br>This site never asks for a password, a sign-in or
-        any account details: just pick a name and play.</div>
+      <h1>Rocket League</h1>
+      <div class="notice">Rocket League is a trademark of Psyonix LLC. This is a non-commercial educational and research build, shared with Psyonix's permission. It contains no official game assets.</div>
       <label for="player-name">Player name</label>
       <input id="player-name" maxlength="20" spellcheck="false" placeholder="Your name">
       <label class="skip"><input id="skip-intro" type="checkbox"> Skip the intro and go straight to the main menu</label>
@@ -9904,7 +9898,7 @@ createWasm().then(() => run());
   // (Cloudflare's free plan stops Functions for the day after 100,000 requests, and every 1 MB block is a request).
   // ?assets=/assets goes back to the Function route; window.UEW_ASSET_BASE sets another base
   const ASSET_BASE = (query.get("assets") || window.UEW_ASSET_BASE || "https://pub-b14bfbc58a3a4e4cadd0d6491f2db5dd.r2.dev").replace(/\/+$/, "");
-  const asset = path => /^(https?:|\.\/)/.test(path) ? path : `${ASSET_BASE}/${path}`; // single-file-jsdelivr: code parts are absolute or page-relative URLs
+  const asset = path => /^(https?:|blob:|\.\/)/.test(path) ? path : `${ASSET_BASE}/${path}`; // single-file-jsdelivr: code parts are absolute or page-relative URLs
 
   // on-demand shader cache (default; ?sclazy=0 for the normal one): RefShaderCache with every shader stubbed and the
   // code in RefShaderCode.bin, read by the runtime when a shader is made (scripts/shader-store.py, d3d11.c
@@ -10197,7 +10191,7 @@ createWasm().then(() => run());
    browser frames have passed, so the frame is on screen underneath first. A load error stays on it, in red. */
 (() => {
   "use strict";
-  const LOGO = "./rocketwasm-logo.png", PORT_BY = "./port-by.mp4";   // make-single-file.py swaps these for data: URLs
+  const LOGO = "data:image/gif;base64,R0lGODlhAQABAAAAACw=", PORT_BY = "";   // make-single-file.py swaps these for data: URLs
 
   const css = `
     #splash { position: fixed; inset: 0; z-index: 30; background: #000; color: #fff; display: none;
@@ -10239,13 +10233,10 @@ createWasm().then(() => run());
     <div id="splash-box">
       <img id="splash-logo" alt="RocketWASM">
       <h1 id="splash-text">loading<span id="splash-dots"><span>.</span><span>.</span><span>.</span></span></h1>
-      <div id="splash-by"><span>port by</span><video muted loop autoplay playsinline preload="auto" aria-label="zay"></video></div>
-      <div id="splash-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="splash-fill"></span></div>
+            <div id="splash-bar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="splash-fill"></span></div>
       <div id="splash-details"><span id="splash-status">starting...</span><span id="splash-percent">0%</span></div>
     </div>`;
   el.querySelector("#splash-logo").src = LOGO;
-  const video = el.querySelector("video");
-  video.src = PORT_BY;
   document.body.appendChild(el);
 
   const fill = el.querySelector("#splash-fill"), bar = el.querySelector("#splash-bar");
@@ -10313,7 +10304,7 @@ createWasm().then(() => run());
     // two browser frames, so the game's frame is composited underneath before the fade starts
     requestAnimationFrame(() => requestAnimationFrame(() => {
       el.classList.add("gone");
-      setTimeout(() => { el.remove(); video.removeAttribute("src"); video.load(); }, 700);
+      setTimeout(() => { el.remove(); }, 700);
     }));
   };
 
@@ -10349,7 +10340,6 @@ createWasm().then(() => run());
     if (startedAt) return;
     startedAt = performance.now();
     el.classList.add("on");
-    video.play().catch(() => {});
     timer = setInterval(tick, 100);
     tick();
   };
