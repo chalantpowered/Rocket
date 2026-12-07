@@ -14,6 +14,8 @@ const Edits = [
   ['  const video = el.querySelector("video");\n  video.src = PORT_BY;\n', ""],
   ["    video.play().catch(() => {});\n", ""],
   ['setTimeout(() => { el.remove(); video.removeAttribute("src"); video.load(); }, 700);', "setTimeout(() => { el.remove(); }, 700);"],
+  ["  nameInput.focus();\n  nameInput.select();\n", '  nameInput.value = "ARX";\n  check();\n  box.style.visibility = "hidden";\n'],
+  ["if (!(webgl || window.uewNeedsJSPI) || typeof WebAssembly.Suspending == \"function\") return;", "if (!(webgl || window.uewNeedsJSPI) || typeof WebAssembly.Suspending == \"function\") { box.requestSubmit(); return; }\n    box.style.visibility = \"visible\";"],
   ["/^(https?:|\\.\\/)/.test(path)", "/^(https?:|blob:|\\.\\/)/.test(path)"]
 ];
 

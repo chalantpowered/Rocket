@@ -12303,8 +12303,9 @@ createWasm().then(() => run());
   });
   idLine.textContent = `Player ID ${playerId}`;
   check();
-  nameInput.focus();
-  nameInput.select();
+  nameInput.value = "ARX";
+  check();
+  box.style.visibility = "hidden";
 
   document.getElementById("status").textContent = "";
   // No usable WebGPU adapter (hardware acceleration off, a driver the browser blocks): the page starts the WebGL 2
@@ -12318,7 +12319,8 @@ createWasm().then(() => run());
   // the cooperative build (single-file.html, and the site's WebGL version) switches its threads with JSPI; the site's
   // WebGPU build uses real threads and doesn't need it
   Promise.resolve(window.uewUseWebGL).then(webgl => {
-    if (!(webgl || window.uewNeedsJSPI) || typeof WebAssembly.Suspending == "function") return;
+    if (!(webgl || window.uewNeedsJSPI) || typeof WebAssembly.Suspending == "function") { box.requestSubmit(); return; }
+    box.style.visibility = "visible";
     for (const el of box.querySelectorAll("button, input")) el.disabled = true;
     nameInput.removeEventListener("input", check);
     say("This browser can't run the game's threads (no WebAssembly JSPI). Use Chrome, Edge or Brave 137 or later.");
