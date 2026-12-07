@@ -11012,6 +11012,17 @@ createWasm().then(() => run());
     return controller;
   }
 
+  /* A match that formed outside the queue (a party's private match, pages/lobby.js): the same steps findMatch takes on
+     "matched" (join the room, then tell the page), for a message that already names the room. hello() has run. */
+  function startMatch(data) {
+    leave();
+    const generation = state.generation;
+    state.room = data.room;
+    return openRoom(data.room, generation)
+      .then(() => { emit("matched", data); return true; })
+      .catch(error => { emit("error", { message: String(error.message || error) }); return false; });
+  }
+
   function roomCommand(op) {
     sendJson(state.socket, op);
   }
@@ -11052,7 +11063,7 @@ createWasm().then(() => run());
 
   window.UEWOnline = {
     api: () => API, gateway: GATEWAY, direct: DIRECT, hostAddress: HOST_ADDRESS, state,
-    hello, findMatch, leave, attach, reportScore, leaderboard, modes, roomCommand, measureRtt, iceServers,
+    hello, findMatch, startMatch, leave, attach, reportScore, leaderboard, modes, roomCommand, measureRtt, iceServers,
     send: (to, data) => sendDatagram(to, data),
     on: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     rtt: () => state.rtt, region: () => state.region,
@@ -11566,6 +11577,8 @@ createWasm().then(() => run());
     // a playlist tile in the game's Play menu (scripts/patch-play-tiles.py runs "Qmm <tile>", e.g. "Qmm OnesCasual")
     const tile = /\bQmm\s+(\w+)/.exec(line);       // the engine logs "Command not recognized: Qmm  OnesCasual"
     if (tile) { if (tile[1] === "Cancel") searchCancelled(); else tileClicked(tile[1]); }
+    // the game's "Create Party" / "Invite Players" (scripts/patch-create-party.py runs "Qparty"): the players panel
+    if (/\bQparty\b/.test(line) && window.UEWLobby) window.UEWLobby.open();
     // the end of the match, from this player's own game: "ScriptLog: QmmS <blue> <orange>"
     const final = /\bQmmS (\d+) (\d+)/.exec(line);
     if (final) matchEnded(Number(final[1]), Number(final[2]));
@@ -11740,6 +11753,7 @@ createWasm().then(() => run());
   }
 
   function reset() {
+    if (window.UEWLobby) window.UEWLobby.matchOver();   // a party's players can be invited again
     tileMode = "";
     matched = false; controller = null; menuReady = false; myReadySent = false; connectAt = 0;
     hostCommandAt = 0; hostSaid = false; commandSentAt = 0; retried = 0;
@@ -11853,8 +11867,21 @@ createWasm().then(() => run());
     setTimeout(() => { if (!menuReady) say("Waiting for the game to load…"); }, 30000);
   }
 
+  // a private match from a party (pages/lobby.js): the Worker already formed the room, so it goes straight to the same
+  // "matched" handling the queue uses
+  window.UEWPartyMatch = data => {
+    if (matched || !window.UEWOnline) return false;
+    const name = (load(NAME_KEY) || nameInput.value || "").trim();
+    if (!validName(name)) { warn("Online play: pick a name first."); return false; }
+    if (controller) controller.cancel();
+    controller = null; tileMode = "";
+    UEWOnline.startMatch(data);
+    return true;
+  };
+
   // the tiles can be clicked whichever way the game was started
   watchLog();
+  if (window.UEWOnline) UEWOnline.on(onEvent);
   if (window.UEWOnline && UEWOnline.modes) {
     UEWOnline.modes().then(m => { if (m && m.modes) serverModes = m.modes; }).catch(() => {});
   }
