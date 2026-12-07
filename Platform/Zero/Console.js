@@ -91,10 +91,11 @@
     const Title = Make("div", "Name");
     Title.append(Make("span", "Dot"), Make("span", "", "Console"));
     const Keys = Make("div", "Keys");
-    Keys.append(Make("kbd", "", "C"), Make("kbd", "", "Esc"));
+    Keys.append(Make("kbd", "", "/"), Make("kbd", "", "Esc"));
     Head.append(Title, Keys);
     const Stats = Make("div", "Stats");
     for (const Label of ["Version", "Step", "Progress", "Elapsed", "Graphics", "Memory"]) {
+      if (Label === "Graphics" && window.uewGpuCheck === undefined) continue;
       const Tile = Make("div", "Tile");
       Tile.append(Make("b", "", Label), Make("span", "", "-"));
       Tile.dataset.k = Label;
@@ -107,7 +108,7 @@
     const Copy = Make("button", "", "Copy log");
     const Clear = Make("button", "", "Clear");
     Buttons.append(Copy, Clear);
-    Foot.append(Make("span", "", "Press C to close"), Buttons);
+    Foot.append(Make("span", "", "Press / to close"), Buttons);
     Sheet.append(Head, Stats, Net, Log, Foot);
     Root.append(Sheet);
     Copy.addEventListener("click", function () {
@@ -136,8 +137,12 @@
     const Edition = Array.from(document.querySelectorAll("#Edition > span")).map(function (Node) { return Node.textContent; }).filter(Boolean).pop();
     const Graphics = window.uewUseWebGL ? "WebGL 2" : navigator.gpu ? "WebGPU" : "none";
     Put("Version", Edition || "-");
-    Put("Step", Splash && Splash.textContent ? Splash.textContent : "waiting");
-    Put("Progress", Percent ? Percent.textContent : "-");
+    const Fill = document.getElementById("Fill");
+    const Share = Fill ? parseFloat(Fill.style.width) / 100 || 0 : 0;
+    const Phases = typeof Config === "object" && Config.Phases ? Config.Phases : null;
+    const Label = !Phases ? "waiting" : Share < Phases.Check[1] ? "checking" : Share < Phases.Download[1] ? "downloading" : Share < Phases.Start[1] ? "starting" : "extracting";
+    Put("Step", Splash && Splash.textContent ? Splash.textContent : Label);
+    Put("Progress", Percent ? Percent.textContent : Math.round(Share * 100) + "%");
     Put("Elapsed", Clock(performance.now() - (Began || Born)));
     Put("Graphics", Graphics);
     const Heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + " MB" : "-";
@@ -195,7 +200,7 @@
     const Target = Event.target;
     if (Target && /^(INPUT|TEXTAREA)$/.test(Target.tagName)) return;
     if (!Visible()) return;
-    if (Event.key === "c" || Event.key === "C") {
+    if (Event.key === "/") {
       Event.preventDefault();
       Event.stopImmediatePropagation();
       Toggle();
