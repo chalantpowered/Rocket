@@ -19,10 +19,16 @@ const Edits = [
 
 const Font = /\s*\/\* Clarity City[\s\S]*?format\("woff2"\); \}\n/;
 
+const Compose = function (Folder) {
+  const Style = Fs.readFileSync(Path.join(Folder, "Console.css"), "utf8");
+  const Code = Fs.readFileSync(Path.join(Folder, "Console.js"), "utf8");
+  const Slot = 'const Style = "";';
+  if (Code.split(Slot).length !== 2) throw new Error("Console.js has no single Style slot");
+  return Code.replace(Slot, function () { return "const Style = " + JSON.stringify(Style) + ";"; });
+};
+
 const Prepare = function (Source) {
   let Text = Fs.readFileSync(Source, "utf8");
-  const Style = Fs.readFileSync(Path.join(__dirname, "Console.css"), "utf8");
-  const Code = Fs.readFileSync(Path.join(__dirname, "Console.js"), "utf8");
   if (!Font.test(Text)) throw new Error("Font block not found");
   Text = Text.replace(Font, "\n");
   for (const [From, To] of Edits) {
@@ -34,11 +40,9 @@ const Prepare = function (Source) {
       Text = Text.replace(From, function () { return To; });
     }
   }
-  if (Text.split("</head>").length !== 2) throw new Error("No single head end");
-  Text = Text.replace("</head>", function () { return "<style>\n" + Style + "</style>\n</head>"; });
   const Mark = Text.indexOf("</script>\n  <script>\n");
   if (Mark === -1) throw new Error("No script to put the console before");
-  Text = Text.slice(0, Mark + 10) + "  <script>\n" + Code + "  </script>\n" + Text.slice(Mark + 10);
+  Text = Text.slice(0, Mark + 10) + "  <script>\n" + Compose(__dirname) + "  </script>\n" + Text.slice(Mark + 10);
   return Text;
 };
 
@@ -51,4 +55,5 @@ if (require.main === module) {
   console.log(Target);
 }
 
+Prepare.Compose = Compose;
 module.exports = Prepare;
