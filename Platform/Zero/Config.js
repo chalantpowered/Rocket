@@ -18,7 +18,9 @@ const Config = {
       { Name: "Raw", Template: "https://raw.githubusercontent.com/{Repo}/{Ref}/{Path}", Bust: true },
       { Name: "Fastly", Template: "https://fastly.jsdelivr.net/gh/{Repo}@{Ref}/{Path}", Bust: false },
       { Name: "Jsdelivr", Template: "https://cdn.jsdelivr.net/gh/{Repo}@{Ref}/{Path}", Bust: false },
-      { Name: "Gcore", Template: "https://gcore.jsdelivr.net/gh/{Repo}@{Ref}/{Path}", Bust: false }
+      { Name: "Gcore", Template: "https://gcore.jsdelivr.net/gh/{Repo}@{Ref}/{Path}", Bust: false },
+      { Name: "Githack", Template: "https://rawcdn.githack.com/{Repo}/{Ref}/{Path}", Bust: false },
+      { Name: "Statically", Template: "https://cdn.statically.io/gh/{Repo}/{Ref}/{Path}", Bust: false }
     ],
     Key: { kty: "EC", crv: "P-256", x: "FnI9i9EsNVti1DvO_dwQBqF5L9Uv30AvghcER3F9M3g", y: "nQi260x1rdKgUd2UhZEBu39OsqCe54UIJIm18GrniO4" }
   },
